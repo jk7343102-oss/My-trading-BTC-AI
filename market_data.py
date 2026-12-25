@@ -81,4 +81,4 @@ def fetch_ohlcv(exchange_id, symbol, timeframe, limit):
         raise RuntimeError("Exchange returned no candles.")
     df = pd.DataFrame(rows, columns=["timestamp", "open", "high", "low", "close", "volume"])
     df["time"] = pd.to_datetime(df["timestamp"], unit="ms", utc=True)
-    return df
+    return df 
