@@ -199,7 +199,7 @@ with st.expander("Indicator values"):
 
 st.divider()
 st.subheader("Optional AI screenshot review")
-st.write("Upload a chart screenshot if you want a separate visual review. The screenshot review may disagree with live indicator calculations.")
+st.write("Upload a chart screenshot if you want a separate visual review. The screenshot rkleview may disagree with live indicator calculations.")
 image = st.file_uploader("Chart screenshot", type=["png", "jpg", "jpeg", "webp"])
 if image and st.button("Review screenshot with AI"):
     try:
