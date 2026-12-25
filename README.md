@@ -32,5 +32,5 @@ For test/sandbox credentials, set the matching sandbox variable to `true`, for
 example:
 
 ```bash
-export BINANCE_SANDBOX=true
+export BINANCE_SANDBOX=true' 
 ```
