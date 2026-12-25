@@ -5,7 +5,13 @@ import streamlit as st
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
-from market_data import fetch_ohlcv, fetch_ticker, list_symbols
+from market_data import (
+    fetch_ohlcv,
+    fetch_ticker,
+    list_symbols,
+    has_trading_credentials,
+    create_spot_order,
+)
 from indicators import add_indicators, build_analysis
 from risk import calculate_position
 from ai_review import review_chart
@@ -29,6 +35,15 @@ with st.sidebar:
     risk_pct = st.slider("Risk per trade (%)", 0.25, 3.0, 1.0, 0.25)
     fee_pct = st.number_input("Estimated round-trip fees (%)", min_value=0.0, value=0.20, step=0.05)
     st.caption("Use exchange fees that match your account. Slippage is not included.")
+    st.divider()
+    st.header("Live spot orders")
+    live_trading = st.toggle("Enable live trading", value=False)
+    if live_trading and not has_trading_credentials(exchange_id):
+        prefix = exchange_id.upper()
+        st.warning(
+            f"Set {prefix}_API_KEY and {prefix}_API_SECRET in the server environment "
+            "before placing an order."
+        )
 
 if refresh != "Off":
     seconds = int(refresh.split()[0])
@@ -113,6 +128,70 @@ if analysis["signal"] in ("POTENTIAL LONG", "POTENTIAL SHORT") and atr > 0:
 else:
     st.info("No entry/stop/target plan generated because the signal is WAIT/unclear or ATR is unavailable.")
 
+st.subheader("Live buy/sell order")
+if live_trading:
+    if not has_trading_credentials(exchange_id):
+        st.error("Live trading is enabled, but exchange API credentials are not configured.")
+    else:
+        prefix = exchange_id.upper()
+        sandbox_enabled = os.getenv(f"{prefix}_SANDBOX", "").strip().lower() in ("1", "true", "yes")
+        if sandbox_enabled:
+            st.warning("Sandbox mode is enabled for this exchange.")
+        else:
+            st.error("LIVE MODE: This exchange will receive real spot orders.")
+
+        order_col1, order_col2, order_col3 = st.columns(3)
+        with order_col1:
+            order_side = st.selectbox("Order side", ["buy", "sell"])
+        with order_col2:
+            order_type = st.selectbox("Order type", ["market", "limit"])
+        with order_col3:
+            order_amount = st.number_input(
+                "Base-currency amount",
+                min_value=0.00000001,
+                value=0.00000001,
+                step=0.001,
+                format="%.8f",
+            )
+
+        limit_price = None
+        if order_type == "limit":
+            limit_price = st.number_input(
+                "Limit price (quote currency)",
+                min_value=0.00000001,
+                value=float(last),
+                step=float(max(last * 0.001, 0.00000001)),
+                format="%.8f",
+            )
+
+        confirmation = st.text_input(
+            "Type PLACE LIVE ORDER to confirm",
+            key="live_order_confirmation",
+            placeholder="PLACE LIVE ORDER",
+        )
+        if st.button("Place live spot order", type="primary", use_container_width=True):
+            if confirmation != "PLACE LIVE ORDER":
+                st.error("Exact confirmation text is required.")
+            else:
+                try:
+                    order = create_spot_order(
+                        exchange_id,
+                        symbol,
+                        order_side,
+                        order_type,
+                        order_amount,
+                        limit_price,
+                    )
+                    st.success(
+                        f"Exchange accepted {order_side.upper()} {order_type} order "
+                        f"for {order_amount:g} {symbol.split('/')[0]}."
+                    )
+                    st.json(order)
+                except Exception as e:
+                    st.error(f"Order failed: {e}")
+else:
+    st.caption("Live trading is off. No orders can be placed.")
+
 with st.expander("Indicator values"):
     latest = df.iloc[-1]
     st.json({k: (None if pd.isna(latest[k]) else round(float(latest[k]), 8))
@@ -130,4 +209,4 @@ if image and st.button("Review screenshot with AI"):
         st.error(f"AI review failed: {e}")
         st.caption("Check OPENAI_API_KEY and OPENAI_MODEL. This feature needs API access and may incur API charges.")
 
-st.caption("Data source: selected exchange public market endpoints via CCXT. Not financial advice. No orders are placed.")
+st.caption("Data source: selected exchange public market endpoints via CCXT. Live order placement is manual and requires explicit confirmation.")
