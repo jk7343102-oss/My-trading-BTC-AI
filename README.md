@@ -1,4 +1,4 @@
-# Crypto Trading AI
+b65a0093608e76e654b7d7d35c930fa92861cc3f# Crypto Trading AI
 
 This Streamlit app provides public-market analysis, technical signals, risk sizing,
 and manual spot buy/sell orders through CCXT.
